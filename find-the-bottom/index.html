@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the Bottom</title>
+<meta name="description" content="Companion site for the Find the Bottom worksheet: a fog game, gradient descent step sizes, a contour map of a line fit, the thin valley, and bisection and Newton's method.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #fcfcfb;
+  --surface: #f3f2ef;
+  --ink: #111110;
+  --ink-2: #4a4946;
+  --ink-3: #6b6a66;
+  --rule: #d9d7d1;
+  --accent: #1f64b8;
+  --s1: #2a78d6;      /* blue: active row / series 1 */
+  --s2: #c9501f;      /* orange: pivot / series 2 */
+  --s3: #13875e;      /* aqua-green: L entries / series 3 */
+  --t1: #dbe8f8;      /* tints for cell highlights */
+  --t2: #fbe1d4;
+  --t3: #d5efe3;
+  --t4: #f5ecc8;
+  --focus: #1f64b8;
+  --maxw: 60rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1a1a19;
+    --surface: #242422;
+    --ink: #f4f3ef;
+    --ink-2: #c3c2b7;
+    --ink-3: #a3a29a;
+    --rule: #3d3c39;
+    --accent: #7fb2f0;
+    --s1: #5a9cec;
+    --s2: #f08a5d;
+    --s3: #3cc392;
+    --t1: #1e3450;
+    --t2: #4a2a1b;
+    --t3: #173d2f;
+    --t4: #423a17;
+    --focus: #7fb2f0;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1a1a19; --surface: #242422; --ink: #f4f3ef; --ink-2: #c3c2b7; --ink-3: #a3a29a;
+  --rule: #3d3c39; --accent: #7fb2f0; --s1: #5a9cec; --s2: #f08a5d; --s3: #3cc392;
+  --t1: #1e3450; --t2: #4a2a1b; --t3: #173d2f; --t4: #423a17; --focus: #7fb2f0;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.wrap { max-width: var(--maxw); margin: 0 auto; padding: 1.5rem 16px 4rem; }
+header.site { border-bottom: 1px solid var(--rule); margin-bottom: 2rem; padding-bottom: 1rem; }
+header.site .crumb { font-size: .9rem; color: var(--ink-3); margin: 0 0 .25rem; }
+header.site .crumb a { color: var(--ink-3); }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -.01em; }
+h2 { font-size: 1.35rem; margin: 3rem 0 .5rem; line-height: 1.3; }
+h3 { font-size: 1.1rem; margin: 1.75rem 0 .4rem; }
+p { margin: .6rem 0; }
+.lede { font-size: 1.08rem; color: var(--ink-2); max-width: 44rem; }
+.muted { color: var(--ink-3); }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; z-index: 10; }
+.panel { background: var(--surface); border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0; overflow-x: auto; }
+.row { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
+.col { flex: 1 1 18rem; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: .75rem 0; }
+button, select, input[type=number], input[type=text] {
+  font: inherit; font-size: .95rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--rule); border-radius: 7px; padding: .35rem .75rem; min-height: 2.25rem;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--ink-3); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+input[type=number] { width: 5.5rem; }
+input[type=range] { accent-color: var(--accent); width: min(18rem, 100%); }
+label { font-size: .95rem; }
+.narr {
+  min-height: 4.5rem; border-left: 3px solid var(--accent); padding: .35rem .9rem; margin: .75rem 0;
+  background: var(--bg); border-radius: 0 6px 6px 0;
+}
+.narr strong { color: var(--ink); }
+.stepcount { font-size: .88rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.readout { font-variant-numeric: tabular-nums; }
+.readout dt { color: var(--ink-3); font-size: .88rem; }
+.readout dd { margin: 0 0 .5rem; font-size: 1.05rem; }
+.kv { display: grid; grid-template-columns: minmax(7rem, 48%) minmax(0, 1fr); gap: .15rem 1rem; font-variant-numeric: tabular-nums; }
+.kv > :nth-child(odd) { color: var(--ink-3); }
+.mono, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+.math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Georgia, serif; font-style: normal; }
+.math i, i.v { font-style: italic; }
+/* matrices */
+.mats { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; margin: .75rem 0; }
+.matwrap { display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; }
+.matwrap .cap { font-size: .9rem; color: var(--ink-3); }
+table.mat { border-collapse: separate; border-spacing: 2px; position: relative; padding: 0 6px;
+  font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92rem; }
+table.mat::before, table.mat::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
+  border: 1.5px solid var(--ink-2); }
+table.mat::before { left: 0; border-right: none; }
+table.mat::after { right: 0; border-left: none; }
+table.mat td { padding: .2rem .5rem; text-align: right; min-width: 3.2rem; border-radius: 4px;
+  transition: background-color .25s; }
+table.mat td.pivot { background: var(--t2); outline: 2px solid var(--s2); }
+table.mat td.hlrow { background: var(--t1); }
+table.mat td.src { background: var(--t4); }
+table.mat td.newL { background: var(--t3); outline: 2px solid var(--s3); }
+table.mat td.zeroed { color: var(--ink-3); }
+table.mat td.dim { color: var(--ink-3); opacity: .55; }
+table.mat td.done { background: var(--t3); }
+.op { font-size: 1.3rem; color: var(--ink-3); }
+/* legend chips */
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .88rem; color: var(--ink-2); margin: .25rem 0; }
+.chip { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; vertical-align: -2px; margin-right: .3rem; }
+/* svg */
+svg.plot { width: 100%; height: auto; display: block; overflow: visible; }
+svg.plot text { fill: var(--ink-2); font: 12px system-ui, sans-serif; }
+svg.plot .axis { stroke: var(--ink-3); stroke-width: 1; }
+svg.plot .grid { stroke: var(--rule); stroke-width: 1; }
+.fig { margin: .75rem 0; }
+.figcap { font-size: .9rem; color: var(--ink-3); margin-top: .35rem; }
+details { margin: .75rem 0; }
+summary { cursor: pointer; color: var(--accent); }
+.predict { background: var(--t4); border-radius: 8px; padding: .5rem .8rem; margin: .5rem 0; }
+.good { color: var(--s3); font-weight: 600; }
+.bad { color: var(--s2); font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+nav.toc { font-size: .95rem; }
+nav.toc ol { padding-left: 1.2rem; margin: .25rem 0; }
+footer.site { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: .88rem; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 560px) { body { font-size: 16px; } h1 { font-size: 1.55rem; } table.mat td { min-width: 2.4rem; padding: .15rem .3rem; } }
+/* SVD explorers */
+canvas.plane { width: 100%; aspect-ratio: 1 / 1; display: block; touch-action: none; border-radius: 6px; background: var(--bg); }
+canvas.plane:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.imgs { display: flex; flex-wrap: wrap; gap: 1rem; }
+.imgs figure { margin: 0; flex: 0 1 17rem; min-width: 0; }
+.imgs canvas { width: 100%; height: auto; display: block; border-radius: 4px; background: var(--bg); }
+.imgs figcaption { font-size: .9rem; color: var(--ink-3); margin-top: .3rem; font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: .35rem; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.recipe { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; font-variant-numeric: tabular-nums; font-size: .95rem; }
+.recipe > :nth-child(odd) { color: var(--ink-3); font-size: .88rem; }
+.c1 { color: var(--s1); } .c2 { color: var(--s2); } .c3 { color: var(--s3); }
+table.data { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .95rem; margin: .5rem 0; }
+table.data th, table.data td { padding: .25rem .7rem; text-align: right; border-bottom: 1px solid var(--rule); }
+table.data th { color: var(--ink-3); font-weight: 500; }
+table.data th:first-child, table.data td:first-child { text-align: left; }
+
+/* interpolation explorers */
+:root { --s4: #7a4cc4; --s5: #00838f; --s6: #b07d00; --s7: #c2185b; --s8: #5d6b2f; --lin: #77756f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s4: #b596f2; --s5: #4fc9d1; --s6: #e0b23c; --s7: #f07aa6; --s8: #a9bb6a; --lin: #a3a29a; } }
+:root[data-theme="dark"] { --s4: #b596f2; --s5: #4fc9d1; --s6: #e0b23c; --s7: #f07aa6; --s8: #a9bb6a; --lin: #a3a29a; }
+canvas.cplot { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 6px; background: var(--bg); touch-action: none; }
+canvas.cplot.tall { aspect-ratio: 4 / 3; }
+canvas.cplot.short { aspect-ratio: 5 / 2; }
+canvas.cplot:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 560px) { canvas.cplot, canvas.cplot.short { aspect-ratio: 4 / 3; } }
+.keys { font-size: .86rem; color: var(--ink-3); margin: .3rem 0 0; }
+kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3rem; background: var(--bg); color: var(--ink-2); }
+.formula { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Georgia, serif; font-size: 1.05rem; line-height: 1.8; overflow-wrap: anywhere; }
+.formula i { font-style: italic; }
+table.dd { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .93rem; margin: .5rem 0; }
+table.dd th, table.dd td { padding: .2rem .65rem; text-align: right; }
+table.dd thead th { color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--rule); }
+table.dd tbody th { font-weight: 400; color: var(--ink-2); }
+table.dd td.coef { background: var(--t1); font-weight: 600; border-radius: 4px; }
+table.dd td.new { background: var(--t2); }
+table.data td.same { background: var(--t3); }
+table.data td.changed { background: var(--t2); }
+table.data td.best { background: var(--t3); font-weight: 600; }
+.legend .ln { display: inline-block; width: 1.4rem; height: 0; border-top: 3px solid; vertical-align: 4px; margin-right: .35rem; }
+.legend .ln.dash { border-top-style: dashed; }
+.legend .ln.dot { border-top-style: dotted; }
+.checks { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.checks label { display: inline-flex; align-items: center; gap: .35rem; }
+.checks input { width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
+.big-readout { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.split2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 1.25rem; }
+.split2 > * { min-width: 0; }
+.things li { margin: .35rem 0; }
+select { max-width: 100%; }
+.tscroll { overflow-x: auto; max-width: 100%; }
+@media (max-width: 560px) { table.data th, table.data td { padding: .2rem .4rem; font-size: .88rem; } }
+
+/* Topic B explorers */
+:root { --s4: #7a4cc4; }
+
+/* gradient descent explorers */
+canvas.cplot.sq { aspect-ratio: 1 / 1; max-width: 34rem; }
+.marks { font-size: .86rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.split2 canvas.cplot.short { aspect-ratio: 16 / 9; height: auto; }
+
+</style>
+<script>
+/* ---------- shared helpers: numerics, formatting, DOM, SVG, stepper ---------- */
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* number formatting */
+function fmt(x, d = 4) {
+  if (!isFinite(x)) return x > 0 ? "∞" : (x < 0 ? "−∞" : "NaN");
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  let s;
+  if (a >= 1e5 || a < 1e-3) s = fmtExp(x, d);
+  else { s = (+x.toFixed(d)).toString(); }
+  return s.replace("-", "−");
+}
+function fmtExp(x, d = 3) {
+  if (x === 0) return "0";
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  let m = x / Math.pow(10, e);
+  if (Math.abs(+m.toFixed(d - 1)) >= 10) { m /= 10; return fmtExp(x, d); }
+  return (+m.toFixed(d - 1)).toString().replace("-", "−") + "×10" + sup(e);
+}
+function sup(n) {
+  const m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+  return String(n).split("").map(c => m[c] || c).join("");
+}
+function fmtFrac(x) { // nice display for values that are near simple fractions/integers
+  if (Math.abs(x - Math.round(x)) < 1e-12) return String(Math.round(x)).replace("-", "−");
+  return fmt(x, 4);
+}
+
+/* ---------- linear algebra (dense, arrays of arrays) ---------- */
+const LA = {
+  clone: A => A.map(r => r.slice()),
+  eye: n => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => +(i === j))),
+  zeros: (m, n) => Array.from({ length: m }, () => new Array(n).fill(0)),
+  T: A => A[0].map((_, j) => A.map(r => r[j])),
+  mul(A, B) {
+    const m = A.length, k = B.length, n = B[0].length, C = LA.zeros(m, n);
+    for (let i = 0; i < m; i++) for (let p = 0; p < k; p++) { const a = A[i][p]; if (a) for (let j = 0; j < n; j++) C[i][j] += a * B[p][j]; }
+    return C;
+  },
+  mv: (A, x) => A.map(r => r.reduce((s, a, j) => s + a * x[j], 0)),
+  dot: (x, y) => x.reduce((s, a, i) => s + a * y[i], 0),
+  norm2: x => Math.hypot(...x),
+  norm1: x => x.reduce((s, a) => s + Math.abs(a), 0),
+  normInf: x => Math.max(...x.map(Math.abs)),
+  sub: (x, y) => x.map((a, i) => a - y[i]),
+  matNorm1: A => Math.max(...A[0].map((_, j) => A.reduce((s, r) => s + Math.abs(r[j]), 0))),
+  matNormInf: A => Math.max(...A.map(r => r.reduce((s, a) => s + Math.abs(a), 0))),
+  /* LU with optional partial pivoting; returns {L,U,perm,swaps} */
+  lu(A0, pivot = true) {
+    const n = A0.length, U = LA.clone(A0), L = LA.eye(n), perm = [...Array(n).keys()];
+    for (let k = 0; k < n - 1; k++) {
+      if (pivot) {
+        let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(U[i][k]) > Math.abs(U[p][k])) p = i;
+        if (p !== k) { [U[k], U[p]] = [U[p], U[k]]; [perm[k], perm[p]] = [perm[p], perm[k]];
+          for (let j = 0; j < k; j++) [L[k][j], L[p][j]] = [L[p][j], L[k][j]]; }
+      }
+      for (let i = k + 1; i < n; i++) {
+        const m = U[i][k] / U[k][k]; L[i][k] = m;
+        for (let j = k; j < n; j++) U[i][j] -= m * U[k][j];
+        U[i][k] = 0;
+      }
+    }
+    return { L, U, perm };
+  },
+  fwd(L, b) { const n = b.length, y = new Array(n); for (let i = 0; i < n; i++) { let s = b[i]; for (let j = 0; j < i; j++) s -= L[i][j] * y[j]; y[i] = s / L[i][i]; } return y; },
+  back(U, y) { const n = y.length, x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = y[i]; for (let j = i + 1; j < n; j++) s -= U[i][j] * x[j]; x[i] = s / U[i][i]; } return x; },
+  solve(A, b, pivot = true) { const { L, U, perm } = LA.lu(A, pivot); return LA.back(U, LA.fwd(L, perm.map(i => b[i]))); },
+  /* Gauss–Jordan inverse with partial pivoting (the usual textbook inverse) */
+  inv(A0) {
+    const n = A0.length, M = A0.map((r, i) => [...r, ...LA.eye(n)[i]]);
+    for (let k = 0; k < n; k++) {
+      let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+      [M[k], M[p]] = [M[p], M[k]];
+      const d = M[k][k]; for (let j = 0; j < 2 * n; j++) M[k][j] /= d;
+      for (let i = 0; i < n; i++) if (i !== k) { const m = M[i][k]; if (m) for (let j = 0; j < 2 * n; j++) M[i][j] -= m * M[k][j]; }
+    }
+    return M.map(r => r.slice(n));
+  },
+  /* Cholesky solve (for normal equations) */
+  cholSolve(A, b) {
+    const n = A.length, L = LA.zeros(n, n);
+    for (let j = 0; j < n; j++) {
+      let s = A[j][j]; for (let k = 0; k < j; k++) s -= L[j][k] * L[j][k];
+      if (!(s > 0)) return null;
+      L[j][j] = Math.sqrt(s);
+      for (let i = j + 1; i < n; i++) { let t = A[i][j]; for (let k = 0; k < j; k++) t -= L[i][k] * L[j][k]; L[i][j] = t / L[j][j]; }
+    }
+    const y = LA.fwd(L, b); return LA.back(LA.T(L), y);
+  },
+  /* Householder QR least squares: returns x minimising ||Ax-b|| */
+  qrSolve(A0, b0) {
+    const m = A0.length, n = A0[0].length, A = LA.clone(A0), b = b0.slice();
+    for (let k = 0; k < n; k++) {
+      let nr = 0; for (let i = k; i < m; i++) nr += A[i][k] * A[i][k]; nr = Math.sqrt(nr);
+      if (nr === 0) continue;
+      const alpha = A[k][k] > 0 ? -nr : nr, v = new Array(m).fill(0);
+      v[k] = A[k][k] - alpha; for (let i = k + 1; i < m; i++) v[i] = A[i][k];
+      let vv = 0; for (let i = k; i < m; i++) vv += v[i] * v[i];
+      if (vv === 0) continue;
+      for (let j = k; j < n; j++) { let s = 0; for (let i = k; i < m; i++) s += v[i] * A[i][j]; s = 2 * s / vv; for (let i = k; i < m; i++) A[i][j] -= s * v[i]; }
+      let s = 0; for (let i = k; i < m; i++) s += v[i] * b[i]; s = 2 * s / vv; for (let i = k; i < m; i++) b[i] -= s * v[i];
+    }
+    const R = A.slice(0, n).map(r => r.slice(0, n));
+    return LA.back(R, b.slice(0, n));
+  },
+  /* singular values via one-sided Jacobi (accurate for small dense matrices) */
+  svals(A0) {
+    const m = A0.length, n = A0[0].length;
+    let U = A0.map(r => r.slice());
+    if (m < n) U = LA.T(U);
+    const cols = U[0].length, rows = U.length;
+    for (let sweep = 0; sweep < 60; sweep++) {
+      let off = 0;
+      for (let p = 0; p < cols - 1; p++) for (let q = p + 1; q < cols; q++) {
+        let a = 0, b = 0, c = 0;
+        for (let i = 0; i < rows; i++) { a += U[i][p] * U[i][p]; b += U[i][q] * U[i][q]; c += U[i][p] * U[i][q]; }
+        if (Math.abs(c) <= 1e-15 * Math.sqrt(a * b)) continue;
+        off = Math.max(off, Math.abs(c) / Math.sqrt(a * b));
+        const z = (b - a) / (2 * c), t = Math.sign(z || 1) / (Math.abs(z) + Math.sqrt(1 + z * z));
+        const cs = 1 / Math.sqrt(1 + t * t), sn = cs * t;
+        for (let i = 0; i < rows; i++) { const up = U[i][p], uq = U[i][q]; U[i][p] = cs * up - sn * uq; U[i][q] = sn * up + cs * uq; }
+      }
+      if (off < 1e-15) break;
+    }
+    const s = []; for (let j = 0; j < cols; j++) { let t = 0; for (let i = 0; i < rows; i++) t += U[i][j] * U[i][j]; s.push(Math.sqrt(t)); }
+    return s.sort((a, b) => b - a);
+  },
+  cond2(A) { const s = LA.svals(A); return s[0] / s[s.length - 1]; },
+};
+
+/* seeded PRNG so every student sees the same "random" numbers */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- matrix rendering ---------- */
+/* cls(i,j) -> class name; fmtf(v,i,j) -> string */
+function matTable(M, { label = "matrix", cls = () => "", fmtf = v => fmtFrac(v), cap = null } = {}) {
+  const t = el("table", { class: "mat", "aria-label": `${label}, ${M.length} by ${M[0].length}` });
+  const tb = el("tbody"); t.append(tb);
+  M.forEach((r, i) => { const tr = el("tr"); r.forEach((v, j) => { const c = cls(i, j); tr.append(el("td", c ? { class: c } : {}, fmtf(v, i, j))); }); tb.append(tr); });
+  const w = el("div", { class: "matwrap" }, t);
+  if (cap) w.append(el("div", { class: "cap", html: cap }));
+  return w;
+}
+const colVec = x => x.map(v => [v]);
+
+/* ---------- linear scale + axes ---------- */
+function scale(d0, d1, r0, r1, log = false) {
+  if (log) { const a = Math.log10(d0), b = Math.log10(d1); const f = v => r0 + (Math.log10(v) - a) / (b - a) * (r1 - r0); f.inv = p => Math.pow(10, a + (p - r0) / (r1 - r0) * (b - a)); return f; }
+  const f = v => r0 + (v - d0) / (d1 - d0) * (r1 - r0); f.inv = p => d0 + (p - r0) / (r1 - r0) * (d1 - d0); return f;
+}
+function niceTicks(a, b, n = 6) {
+  const span = b - a, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= n) || 10 * mag;
+  const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+/* axes(svg, X, Y, {xt, yt, xlab, ylab, W, H, pad, log flags}) */
+function drawAxes(g, X, Y, o) {
+  const { x0, x1, y0, y1 } = o;
+  const xt = o.xt || niceTicks(o.xd[0], o.xd[1]), yt = o.yt || niceTicks(o.yd[0], o.yd[1]);
+  for (const t of yt) { sv("line", { x1: x0, x2: x1, y1: Y(t), y2: Y(t), class: "grid" }, g);
+    sv("text", { x: x0 - 6, y: Y(t) + 4, "text-anchor": "end" }, g).textContent = o.yfmt ? o.yfmt(t) : fmt(t, 3); }
+  for (const t of xt) { sv("line", { x1: X(t), x2: X(t), y1: y0, y2: y0 + 4, class: "axis" }, g);
+    sv("text", { x: X(t), y: y0 + 17, "text-anchor": "middle" }, g).textContent = o.xfmt ? o.xfmt(t) : fmt(t, 3); }
+  sv("line", { x1: x0, x2: x1, y1: y0, y2: y0, class: "axis" }, g);
+  sv("line", { x1: x0, x2: x0, y1: y0, y2: y1, class: "axis" }, g);
+  if (o.xlab) sv("text", { x: (x0 + x1) / 2, y: y0 + 36, "text-anchor": "middle" }, g).textContent = o.xlab;
+  if (o.ylab) { const t = sv("text", { x: 0, y: 0, "text-anchor": "middle", transform: `translate(${x0 - 46},${(y0 + y1) / 2}) rotate(-90)` }, g); t.textContent = o.ylab; }
+}
+
+/* ---------- stepper: prev / next / reset with aria-live narration ---------- */
+class Stepper {
+  constructor(root, { onRender, total, labels = {} }) {
+    this.i = 0; this.onRender = onRender; this.total = total;
+    this.prev = el("button", { type: "button", onclick: () => this.go(this.i - 1) }, labels.prev || "◀ Back");
+    this.next = el("button", { type: "button", class: "primary", onclick: () => this.go(this.i + 1) }, labels.next || "Next ▶");
+    this.reset = el("button", { type: "button", onclick: () => this.go(0) }, "Start over");
+    this.count = el("span", { class: "stepcount", "aria-hidden": "true" });
+    root.append(this.prev, this.next, this.reset, this.count);
+  }
+  setTotal(n) { this.total = n; this.go(Math.min(this.i, n - 1)); }
+  go(i) {
+    this.i = Math.max(0, Math.min(this.total - 1, i));
+    this.prev.disabled = this.i === 0; this.next.disabled = this.i === this.total - 1;
+    this.count.textContent = `Step ${this.i + 1} of ${this.total}`;
+    this.onRender(this.i);
+  }
+}
+
+/* announce helper for sliders etc. (debounced) */
+function makeAnnouncer(node) { let t; return msg => { clearTimeout(t); t = setTimeout(() => { node.textContent = msg; }, 350); }; }
+
+/* ---------- full SVD by one-sided Jacobi (Hestenes) ----------
+   svd(A) for an m x n array-of-rows. Returns {s, U, V}: s sorted descending,
+   U = array of r column vectors (length m), V = array of r column vectors (length n), r = min(m, n). */
+LA.svd = function (A0) {
+  let m = A0.length, n = A0[0].length, tr = false, get = (i, j) => A0[i][j];
+  if (m < n) { tr = true; [m, n] = [n, m]; get = (i, j) => A0[j][i]; }
+  const C = Array.from({ length: n }, (_, j) => { const c = new Float64Array(m); for (let i = 0; i < m; i++) c[i] = get(i, j); return c; });
+  const V = Array.from({ length: n }, (_, j) => { const v = new Float64Array(n); v[j] = 1; return v; });
+  for (let sweep = 0; sweep < 40; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+      const cp = C[p], cq = C[q];
+      let a = 0, b = 0, c = 0;
+      for (let i = 0; i < m; i++) { const x = cp[i], y = cq[i]; a += x * x; b += y * y; c += x * y; }
+      if (c === 0 || Math.abs(c) <= 1e-15 * Math.sqrt(a * b)) continue;
+      off = Math.max(off, Math.abs(c) / Math.sqrt(a * b));
+      const z = (b - a) / (2 * c), t = Math.sign(z || 1) / (Math.abs(z) + Math.sqrt(1 + z * z));
+      const cs = 1 / Math.sqrt(1 + t * t), sn = cs * t;
+      for (let i = 0; i < m; i++) { const x = cp[i], y = cq[i]; cp[i] = cs * x - sn * y; cq[i] = sn * x + cs * y; }
+      const vp = V[p], vq = V[q];
+      for (let i = 0; i < n; i++) { const x = vp[i], y = vq[i]; vp[i] = cs * x - sn * y; vq[i] = sn * x + cs * y; }
+    }
+    if (off < 1e-14) break;
+  }
+  const norms = C.map(c => Math.sqrt(c.reduce((s, x) => s + x * x, 0)));
+  const order = [...norms.keys()].sort((i, j) => norms[j] - norms[i]);
+  const s = order.map(j => norms[j]);
+  const Uc = order.map(j => { const c = C[j], d = norms[j]; return d > 0 ? c.map(x => x / d) : c.map(() => 0); });
+  const Vc = order.map(j => V[j]);
+  return tr ? { s, U: Vc, V: Uc } : { s, U: Uc, V: Vc };
+};
+/* flip signs so each v_i has a positive first nonzero entry (u_i flips with it) */
+LA.svdTidy = function (S) {
+  S.V.forEach((v, i) => { const k = v.findIndex(x => Math.abs(x) > 1e-12); if (k >= 0 && v[k] < 0) { S.V[i] = v.map(x => -x); S.U[i] = S.U[i].map(x => -x); } });
+  return S;
+};
+/* standard normal from a uniform PRNG (Box–Muller) */
+function gauss(rand) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
+
+/* Topic B explorers: small canvas plotting helper (linear or log axes). */
+const DP = {};
+/* setup(canvas) -> {ctx, W, H}: sizes the backing store to the CSS size x devicePixelRatio */
+DP.setup = function (cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const W = Math.max(280, Math.round(r.width)), H = Math.max(200, Math.round(r.height || W * 0.6));
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  const ctx = cv.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  return { ctx, W, H };
+};
+DP.sup = n => String(n).replace(/-/g, "⁻").replace(/\d/g, c => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]);
+/* frame(cv, {xd, yd, xlog, ylog, xlab, ylab, xticks, yticks}) -> {ctx, X, Y, box} */
+DP.frame = function (cv, o) {
+  const { ctx, W, H } = DP.setup(cv);
+  const small = W < 480;
+  const L = small ? 52 : 64, R = 14, T = 12, B = small ? 44 : 50;
+  const box = { x0: L, x1: W - R, y0: H - B, y1: T };
+  const map = (d, r0, r1, log) => {
+    if (log) { const a = Math.log10(d[0]), b = Math.log10(d[1]); return v => r0 + (Math.log10(v) - a) / (b - a) * (r1 - r0); }
+    return v => r0 + (v - d[0]) / (d[1] - d[0]) * (r1 - r0);
+  };
+  const X = map(o.xd, box.x0, box.x1, o.xlog), Y = map(o.yd, box.y0, box.y1, o.ylog);
+  const ink3 = cssVar("--ink-3"), rule = cssVar("--rule"), ink2 = cssVar("--ink-2");
+  ctx.font = (small ? 11 : 12) + "px system-ui, sans-serif";
+  ctx.lineWidth = 1;
+  const lab = (v, log) => log ? "10" + DP.sup(Math.round(Math.log10(v))) : DP.fx(v, 3);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (const t of o.yticks) {
+    ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(box.x0, Y(t)); ctx.lineTo(box.x1, Y(t)); ctx.stroke();
+    ctx.fillStyle = ink2; ctx.fillText(lab(t, o.ylog), box.x0 - 6, Y(t));
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const t of o.xticks) {
+    ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(X(t), box.y0); ctx.lineTo(X(t), box.y0 + 4); ctx.stroke();
+    ctx.fillStyle = ink2; ctx.fillText(lab(t, o.xlog), X(t), box.y0 + 7);
+  }
+  ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(box.x0, box.y1); ctx.lineTo(box.x0, box.y0); ctx.lineTo(box.x1, box.y0); ctx.stroke();
+  ctx.fillStyle = ink2;
+  if (o.xlab) { ctx.textBaseline = "bottom"; ctx.fillText(o.xlab, (box.x0 + box.x1) / 2, H - 2); }
+  if (o.ylab) { ctx.save(); ctx.translate(12, (box.y0 + box.y1) / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(o.ylab, 0, 0); ctx.restore(); }
+  return { ctx, X, Y, box };
+};
+/* line(F, xs, ys, {col, w, dash}) clipped to the plot box */
+DP.line = function (F, xs, ys, o = {}) {
+  const { ctx, X, Y, box } = F;
+  ctx.save(); ctx.beginPath(); ctx.rect(box.x0, box.y1, box.x1 - box.x0, box.y0 - box.y1); ctx.clip();
+  ctx.strokeStyle = o.col; ctx.lineWidth = o.w || 2; ctx.setLineDash(o.dash || []); ctx.lineJoin = "round";
+  ctx.beginPath(); let pen = false;
+  for (let i = 0; i < xs.length; i++) {
+    if (!isFinite(ys[i])) { pen = false; continue; }
+    const px = X(xs[i]), py = Y(ys[i]);
+    pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true;
+  }
+  ctx.stroke(); ctx.restore();
+};
+DP.dot = function (F, x, y, col, r = 5) {
+  const { ctx, X, Y } = F; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, 2 * Math.PI); ctx.fill();
+};
+DP.vline = function (F, x, col, dash = [4, 4]) {
+  const { ctx, X, box } = F; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(X(x), box.y0); ctx.lineTo(X(x), box.y1); ctx.stroke(); ctx.restore();
+};
+/* redraw everything when the colour scheme or the width changes */
+DP.onChange = function (fn) {
+  let w = window.innerWidth;
+  window.addEventListener("resize", () => { if (window.innerWidth !== w) { w = window.innerWidth; fn(); } });
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq.addEventListener) mq.addEventListener("change", fn);
+};
+/* safe number formats: scientific with d significant digits, and general */
+DP.fe = function (x, d = 2) {
+  if (!isFinite(x)) return "—";
+  if (x === 0) return "0";
+  const [m, e] = x.toExponential(d - 1).split("e");
+  return m.replace("-", "−") + "×10" + DP.sup(+e);
+};
+DP.fx = function (x, d = 4) {
+  if (!isFinite(x)) return "—";
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  if (a >= 1e5 || a < 1e-3) return DP.fe(x, d);
+  return (+x.toFixed(d)).toString().replace("-", "−");
+};
+
+/* Gradient-descent explorers: line-fit least squares in two unknowns, contour drawing, step helpers. */
+const GD = {};
+/* least-squares line fit y = c0 + c1 x; returns H = A^T A, minimizer, L, mu, eigenvectors, gradient, loss */
+GD.lineFit = function (xs, ys) {
+  const n = xs.length, sx = xs.reduce((s, x) => s + x, 0), sxx = xs.reduce((s, x) => s + x * x, 0);
+  const sy = ys.reduce((s, y) => s + y, 0), sxy = xs.reduce((s, x, i) => s + x * ys[i], 0);
+  const H = [[n, sx], [sx, sxx]], det = n * sxx - sx * sx;
+  const cs = [(sxx * sy - sx * sxy) / det, (n * sxy - sx * sy) / det];
+  const tr = n + sxx, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det)), L = tr / 2 + disc, mu = det / L;
+  let v1 = Math.abs(sx) < 1e-14 ? (n >= sxx ? [1, 0] : [0, 1]) : [sx, L - n];
+  const nv = Math.hypot(...v1); v1 = [v1[0] / nv, v1[1] / nv];
+  const F = c => 0.5 * xs.reduce((s, x, i) => s + (c[0] + c[1] * x - ys[i]) ** 2, 0);
+  const grad = c => { let g0 = 0, g1 = 0; xs.forEach((x, i) => { const e = c[0] + c[1] * x - ys[i]; g0 += e; g1 += x * e; }); return [g0, g1]; };
+  return { xs, ys, H, cs, L, mu, kappa: L / mu, v1, v2: [-v1[1], v1[0]], F, grad, Fs: F(cs) };
+};
+/* contour ellipse 0.5 (c-c*)^T H (c-c*) = lev, as a polyline */
+GD.ellipse = function (P, lev, N = 240) {
+  const xs = [], ys = [];
+  for (let k = 0; k <= N; k++) {
+    const th = 2 * Math.PI * k / N, r1 = Math.sqrt(2 * lev / P.L) * Math.cos(th), r2 = Math.sqrt(2 * lev / P.mu) * Math.sin(th);
+    xs.push(P.cs[0] + r1 * P.v1[0] + r2 * P.v2[0]); ys.push(P.cs[1] + r1 * P.v1[1] + r2 * P.v2[1]);
+  }
+  return [xs, ys];
+};
+GD.dist = (P, c) => Math.hypot(c[0] - P.cs[0], c[1] - P.cs[1]);
+GD.run = function (P, c0, al, n) { const out = [c0.slice()]; let c = c0.slice(); for (let k = 0; k < n; k++) { const g = P.grad(c); c = [c[0] - al * g[0], c[1] - al * g[1]]; out.push(c); if (!isFinite(c[0]) || Math.abs(c[0]) > 1e150) break; } return out; };
+/* arrow on a DP frame, in data coordinates */
+GD.arrow = function (F, x0, y0, x1, y1, col) {
+  const { ctx, X, Y } = F, a = X(x0), b = Y(y0), c = X(x1), d = Y(y1), an = Math.atan2(d - b, c - a);
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c, d); ctx.lineTo(c - 9 * Math.cos(an - 0.45), d - 9 * Math.sin(an - 0.45)); ctx.lineTo(c - 9 * Math.cos(an + 0.45), d - 9 * Math.sin(an + 0.45)); ctx.closePath(); ctx.fill(); ctx.restore();
+};
+GD.star = function (F, x, y) { const { ctx, X, Y } = F; ctx.save(); ctx.fillStyle = cssVar("--ink"); ctx.font = "22px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("★", X(x), Y(y)); ctx.restore(); };
+/* the data sets used in the notes and worksheets */
+GD.DATA = {
+  notes: { label: "notes: (−1, 0), (0, 3), (1, 4), (2, 3)", xs: [-1, 0, 1, 2], ys: [0, 3, 4, 3] },
+  ws: { label: "worksheet: (0, 1), (1, 3), (2, 2)", xs: [0, 1, 2], ys: [1, 3, 2] },
+  shift: { label: "shifted: (9, 0), (10, 3), (11, 4), (12, 3)", xs: [9, 10, 11, 12], ys: [0, 3, 4, 3] },
+  cen: { label: "centered: x − 10.5", xs: [-1.5, -0.5, 0.5, 1.5], ys: [0, 3, 4, 3] },
+};
+
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<header class="site"><p class="crumb">MATH/CCM 472/572 &middot; Find the Bottom</p></header>
+<main id="main">
+<!-- title: Find the Bottom -->
+<!-- desc: Companion site for the Find the Bottom worksheet: a fog game, gradient descent step sizes, a contour map of a line fit, the thin valley, and bisection and Newton's method. -->
+<h1>Find the Bottom</h1>
+<p class="lede">You are in thick fog and want to reach the bottom of a valley. Use this page with the paper worksheet: <strong>predict</strong> on paper first, then <strong>check</strong> here, then <strong>explain</strong> on paper. The sections match the parts of the worksheet.</p>
+
+<nav class="toc panel" aria-label="Parts of the worksheet"><ol>
+  <li><a href="#partA">Part A: the fog game</a></li>
+  <li><a href="#partB">Part B: Goldilocks steps</a></li>
+  <li><a href="#partC">Part C: the hiking map</a> (and the thin valley)</li>
+  <li><a href="#partD">Part D: from valleys to roots</a></li>
+</ol></nav>
+
+<!-- ======================= PART A ======================= -->
+<h2 id="partA">Part A: the fog game</h2>
+<p>A function <span class="math"><i>F</i>(<i>x</i>)</span> is hidden for <span class="math"><i>x</i></span> between 0 and 10. It has one lowest point. <strong>Ask</strong> at any <span class="math"><i>x</i></span> to learn the height <span class="math"><i>F</i>(<i>x</i>)</span> and the slope <span class="math"><i>F</i>′(<i>x</i>)</span> there. Find the lowest point to within 0.1, with as few asks as possible. Write each ask in your log on paper too.</p>
+<div class="controls">
+  <label for="ax">Ask at <i>x</i> =</label>
+  <input type="number" id="ax" min="0" max="10" step="any" value="5" style="width:7rem">
+  <button type="button" class="primary" id="askBtn">Ask</button>
+  <span class="mono" id="landNo" aria-live="polite"></span>
+</div>
+<canvas id="cA" class="cplot" role="img" aria-label="What you know so far"></canvas>
+<p class="keys">The plot shows only what you have asked: each dot is a height, and the short line through it shows the slope there.</p>
+<div class="tscroll"><table class="data" id="tA"><caption class="sr-only">Your asks so far</caption></table></div>
+<div class="controls">
+  <label for="gx">I think the bottom is at <i>x</i> =</label>
+  <input type="number" id="gx" min="0" max="10" step="any" style="width:7rem">
+  <button type="button" id="guessBtn">Check my answer</button>
+</div>
+<p class="big-readout" id="rA" aria-live="polite"></p>
+<div class="controls">
+  <button type="button" id="revealBtn">Reveal the landscape</button>
+  <button type="button" id="newBtn">New landscape</button>
+</div>
+
+<!-- ======================= PART B ======================= -->
+<h2 id="partB">Part B: Goldilocks steps</h2>
+<p>Gradient descent steps against the slope: <span class="math"><i>x</i><sub>new</sub> = <i>x</i> − α · <i>F</i>′(<i>x</i>)</span>, starting at <span class="math"><i>x</i><sub>0</sub> = 1</span>. Eight steps are drawn.</p>
+<div class="controls" role="group" aria-label="Which bowl">
+  <button type="button" data-bowl="4" aria-pressed="true">F(x) = 2x² (slope 4x)</button>
+  <button type="button" data-bowl="8" aria-pressed="false">sharper: F(x) = 4x² (slope 8x)</button>
+</div>
+<div class="controls" role="group" aria-label="Step sizes from the worksheet">
+  <span>Step size α:</span>
+  <button type="button" data-al="0.1">0.1</button>
+  <button type="button" data-al="0.25">0.25</button>
+  <button type="button" data-al="0.4">0.4</button>
+  <button type="button" data-al="0.6">0.6</button>
+</div>
+<div class="controls">
+  <label for="alB">or any α</label>
+  <input type="range" id="alB" min="0" max="70" step="1" value="10" aria-describedby="alBv">
+  <output id="alBv" class="mono"></output>
+</div>
+<canvas id="cB" class="cplot" role="img" aria-label="The bowl and the gradient descent steps"></canvas>
+<p class="big-readout" id="rB" aria-live="polite"></p>
+
+<h3>Check your predictions (bowl F(x) = 2x²)</h3>
+<div class="tscroll"><table class="data" id="tB">
+<caption class="sr-only">Pick your prediction for each step size, then check</caption>
+<thead><tr><th scope="col">α</th><th scope="col">my prediction</th><th scope="col">result</th></tr></thead><tbody></tbody></table></div>
+<div class="controls"><button type="button" id="checkB">Check my predictions</button></div>
+
+<!-- ======================= PART C ======================= -->
+<h2 id="partC">Part C: the hiking map</h2>
+<p>Fitting a line <span class="math"><i>y</i> = <i>c</i><sub>0</sub> + <i>c</i><sub>1</sub><i>x</i></span> to the points (−1, 0), (0, 3), (1, 4), (2, 3). Each point <span class="math">(<i>c</i><sub>0</sub>, <i>c</i><sub>1</sub>)</span> on the map is a line; its <em>badness</em> is half the sum of the squared vertical misses. The star is the best line, <span class="math"><i>y</i> = 2 + <i>x</i></span>.</p>
+<div class="controls" role="group" aria-label="Go to a marked point">
+  <span>Go to:</span>
+  <button type="button" data-pt="P">P (0, 0)</button>
+  <button type="button" data-pt="Q">Q (3.5, −0.5)</button>
+  <button type="button" data-pt="R">R (0, 2.5)</button>
+</div>
+<div class="controls">
+  <label for="c0in"><i>c</i><sub>0</sub></label><input type="number" id="c0in" step="any" value="0" style="width:6rem">
+  <label for="c1in"><i>c</i><sub>1</sub></label><input type="number" id="c1in" step="any" value="0" style="width:6rem">
+  <button type="button" id="goC">Go to this point</button>
+</div>
+<canvas id="cC" class="cplot sq" tabindex="0" role="img" aria-label="Contour map of the badness"></canvas>
+<p class="keys">Tap the map to choose a point, or focus it and use the arrow keys.</p>
+<dl class="kv" id="kvC" aria-live="polite"></dl>
+<div class="controls">
+  <label for="alC">Step size α</label>
+  <input type="number" id="alC" step="any" value="0.1" style="width:6rem">
+  <button type="button" class="primary" id="stepC">Take a step from here</button>
+  <button type="button" id="clearC">Clear the path</button>
+</div>
+<p class="big-readout" id="rC" aria-live="polite"></p>
+<div class="tscroll"><table class="data" id="tC"><caption class="sr-only">Gradient descent steps taken on the map</caption></table></div>
+<details><summary>Where does the gradient come from?</summary>
+<p>For the line <span class="math"><i>y</i> = <i>c</i><sub>0</sub> + <i>c</i><sub>1</sub><i>x</i></span>, the miss at each data point is <span class="math"><i>r<sub>i</sub></i> = <i>y<sub>i</sub></i> − (<i>c</i><sub>0</sub> + <i>c</i><sub>1</sub><i>x<sub>i</sub></i>)</span>, and the badness is <span class="math">½ Σ <i>r<sub>i</sub></i><sup>2</sup></span>. Its slope in the <span class="math"><i>c</i><sub>0</sub></span> direction is <span class="math">−Σ <i>r<sub>i</sub></i></span> and in the <span class="math"><i>c</i><sub>1</sub></span> direction is <span class="math">−Σ <i>x<sub>i</sub></i> <i>r<sub>i</sub></i></span>. Together these two numbers are the <strong>gradient</strong>. At P = (0, 0) the misses are 0, 3, 4, 3, so the gradient is (−10, −10).</p>
+</details>
+
+<h3 id="valley">The thin valley</h3>
+<p>The same four measurements, recorded at different times. Gradient descent uses the safe step size each time, starting from (0, 0).</p>
+<div class="controls" role="group" aria-label="Which times">
+  <button type="button" data-ds="notes" aria-pressed="true">times −1, 0, 1, 2</button>
+  <button type="button" data-ds="shift" aria-pressed="false">times 9, 10, 11, 12</button>
+  <button type="button" data-ds="cen" aria-pressed="false">centered: time − 10.5</button>
+</div>
+<div class="controls">
+  <button type="button" class="primary" id="runV">Run 10 steps</button>
+  <button type="button" id="resetV">Start over</button>
+  <button type="button" id="countV">Reveal: steps to 6 digits</button>
+</div>
+<canvas id="cV" class="cplot sq" role="img" aria-label="Contour map for the thin-valley demo"></canvas>
+<p class="big-readout" id="rV" aria-live="polite"></p>
+
+<!-- ======================= PART D ======================= -->
+<h2 id="partD">Part D: from valleys to roots</h2>
+<p>Two ways to solve <span class="math"><i>f</i>(<i>x</i>) = 0</span>. <strong>Bisection</strong> keeps the half of the interval where <span class="math"><i>f</i></span> changes sign. <strong>Newton's method</strong> jumps to where the tangent line crosses zero: <span class="math"><i>x</i><sub><i>k</i>+1</sub> = <i>x<sub>k</sub></i> − <i>f</i>(<i>x<sub>k</sub></i>) / <i>f</i>′(<i>x<sub>k</sub></i>)</span>.</p>
+<div class="controls" role="group" aria-label="Which equation">
+  <button type="button" data-fn="sq" aria-pressed="true">f(x) = x² − 2 (root √2)</button>
+  <button type="button" data-fn="at" aria-pressed="false">f(x) = arctan x (root 0)</button>
+</div>
+<div class="controls">
+  <label for="bA">Bisection interval from</label><input type="number" id="bA" step="any" value="1" style="width:5rem">
+  <label for="bB">to</label><input type="number" id="bB" step="any" value="2" style="width:5rem">
+  <label for="nx0">Newton start <i>x</i><sub>0</sub></label><input type="number" id="nx0" step="any" value="1" style="width:5rem">
+</div>
+<div class="controls">
+  <button type="button" class="primary" id="stepD">Step both</button>
+  <button type="button" id="resetD">Start over</button>
+</div>
+<div class="split2">
+  <div><h3>Bisection</h3><canvas id="cDb" class="cplot short" role="img" aria-label="Bisection"></canvas></div>
+  <div><h3>Newton's method</h3><canvas id="cDn" class="cplot short" role="img" aria-label="Newton's method"></canvas></div>
+</div>
+<div class="tscroll"><table class="data" id="tD"><caption class="sr-only">Bisection and Newton iterates side by side</caption></table></div>
+<p class="big-readout" id="rD" aria-live="polite"></p>
+
+<script>
+(() => {
+  const ink = () => cssVar("--ink"), acc = () => cssVar("--accent"), s2 = () => cssVar("--s2"), s3 = () => cssVar("--s3"), rule = () => cssVar("--rule");
+  const f3 = (x, d = 3) => DP.fx(x, d);
+  /* map pixel -> data on a DP frame (same margins as DP.frame) */
+  function pix2data(cv, e, xd, yd) {
+    const r = cv.getBoundingClientRect(), small = r.width < 480, Lp = small ? 52 : 64, Rp = 14, Tp = 12, Bp = small ? 44 : 50;
+    const fx = (e.clientX - r.left - Lp) / (r.width - Lp - Rp), fy = (r.height - Bp - (e.clientY - r.top)) / (r.height - Tp - Bp);
+    if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+    return [xd[0] + fx * (xd[1] - xd[0]), yd[0] + fy * (yd[1] - yd[0])];
+  }
+  /* y-range giving equal scales on both axes (so right angles look right) */
+  function equalY(cv, xd, ymid) {
+    const r = cv.getBoundingClientRect(), W = Math.max(280, r.width), H = Math.max(200, r.height || W), small = W < 480;
+    const bw = W - (small ? 52 : 64) - 14, bh = H - 12 - (small ? 44 : 50), span = (xd[1] - xd[0]) * bh / bw;
+    return [ymid - span / 2, ymid + span / 2];
+  }
+
+  /* ======================= PART A ======================= */
+  let land = 1, L, asks = [], revealed = false;
+  function makeLand(n) {
+    const rnd = mulberry32(7919 * n + 13);
+    const m = Math.round((1.5 + 7 * rnd()) * 100) / 100, r = (0.35 + 0.45 * rnd()) * (rnd() < 0.5 ? -1 : 1), A = 1 + 2 * rnd(), h0 = 1 + 3 * rnd();
+    return { m, F: x => h0 + A * (Math.exp(r * (x - m)) - r * (x - m) - 1) / (r * r), D: x => A * (Math.exp(r * (x - m)) - 1) / r };
+  }
+  function drawA() {
+    const xd = [0, 10];
+    let ys = asks.map(a => a.h);
+    if (revealed) for (let i = 0; i <= 100; i++) ys.push(L.F(i / 10));
+    let lo = ys.length ? Math.min(...ys) : 0, hi = ys.length ? Math.max(...ys) : 10;
+    if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+    const pad = 0.1 * (hi - lo), yd = [lo - pad, hi + pad];
+    const P = DP.frame($("#cA"), { xd, yd, xticks: niceTicks(0, 10, 10), yticks: niceTicks(yd[0], yd[1], 5), xlab: "x", ylab: "height F(x)" });
+    if (revealed) { const g = Array.from({ length: 401 }, (_, i) => i / 40); DP.line(P, g, g.map(L.F), { col: acc(), w: 2.4 }); DP.vline(P, L.m, ink()); }
+    asks.forEach((a, i) => {
+      const w = 0.45; DP.line(P, [a.x - w, a.x + w], [a.h - w * a.s, a.h + w * a.s], { col: s2(), w: 2.2 });
+      DP.dot(P, a.x, a.h, i === asks.length - 1 ? s2() : ink(), i === asks.length - 1 ? 6 : 4);
+    });
+    $("#landNo").textContent = `Landscape ${land} · asks: ${asks.length}`;
+    let rows = `<thead><tr><th scope="col">ask</th><th scope="col">x</th><th scope="col">height F(x)</th><th scope="col">slope F′(x)</th></tr></thead><tbody>`;
+    asks.forEach((a, i) => rows += `<tr><td>${i + 1}</td><td>${f3(a.x, 3)}</td><td>${f3(a.h, 3)}</td><td>${f3(a.s, 3)}</td></tr>`);
+    $("#tA").innerHTML = '<caption class="sr-only">Your asks so far</caption>' + rows + "</tbody>";
+    $("#cA").setAttribute("aria-label", revealed ? `The hidden function, now revealed: one valley with its lowest point at x = ${L.m}. Your ${asks.length} asks are marked.` :
+      asks.length ? `What you know so far: ${asks.length} asks, each shown as a dot at its height with a short line showing the slope. The latest is at x = ${f3(asks[asks.length - 1].x)}.` : "Nothing asked yet.");
+  }
+  function ask() {
+    const raw = $("#ax").value.trim(), x = +raw;
+    if (raw === "" || !isFinite(x) || x < 0 || x > 10) { $("#rA").textContent = "Ask at an x between 0 and 10."; return; }
+    asks.push({ x, h: L.F(x), s: L.D(x) });
+    const a = asks[asks.length - 1];
+    $("#rA").textContent = `Ask ${asks.length}: at x = ${f3(x)} the height is ${f3(a.h)} and the slope is ${f3(a.s)}.`;
+    drawA();
+  }
+  function newLand(n) { land = n; L = makeLand(n); asks = []; revealed = false; $("#rA").textContent = ""; $("#revealBtn").disabled = false; drawA(); }
+  $("#askBtn").onclick = ask;
+  $("#ax").addEventListener("keydown", e => { if (e.key === "Enter") { ask(); e.preventDefault(); } });
+  $("#guessBtn").onclick = () => {
+    const g = +$("#gx").value;
+    if (!isFinite(g) || $("#gx").value === "") { $("#rA").textContent = "Type your answer first."; return; }
+    $("#rA").textContent = Math.abs(g - L.m) < 0.1 ? `Yes! The bottom is at x = ${L.m}. You used ${asks.length} asks.` : `Not within 0.1 yet. Keep asking.`;
+  };
+  $("#revealBtn").onclick = () => { revealed = true; $("#revealBtn").disabled = true; $("#rA").textContent = `The bottom is at x = ${L.m}. You used ${asks.length} asks.`; drawA(); };
+  $("#newBtn").onclick = () => newLand(land + 1);
+
+  /* ======================= PART B ======================= */
+  let aB = 4, alB = 0.1;
+  const alEl = $("#alB");
+  function verdict(fac) {
+    if (Math.abs(fac - 1) < 1e-12) return "does not move (α = 0)";
+    if (Math.abs(fac) < 1e-12) return "one step";
+    if (fac > 0 && fac < 1) return "crawls in";
+    if (fac < 0 && fac > -1) return "zigzags in";
+    if (Math.abs(fac + 1) < 1e-12) return "bounces forever";
+    return "blows up";
+  }
+  function drawB() {
+    const fac = 1 - alB * aB, xs = [1]; for (let k = 0; k < 8; k++) xs.push(xs[k] * fac);
+    const R = Math.min(4, Math.max(1.2, ...xs.map(Math.abs))), Fb = x => aB / 2 * x * x, yd = [0, Fb(R) * 1.05];
+    const P = DP.frame($("#cB"), { xd: [-R, R], yd, xticks: niceTicks(-R, R, 8), yticks: niceTicks(0, yd[1], 5), xlab: "x", ylab: "F(x)" });
+    const g = Array.from({ length: 301 }, (_, i) => -R + 2 * R * i / 300);
+    DP.line(P, g, g.map(Fb), { col: acc(), w: 2.6 });
+    DP.line(P, xs, xs.map(Fb), { col: s2(), w: 1.4, dash: [5, 4] });
+    xs.forEach((x, i) => DP.dot(P, x, Fb(x), i === 0 ? ink() : s2(), i === 0 ? 6 : 4));
+    alEl.value = Math.round(alB * 100); $("#alBv").textContent = "α = " + f3(alB, 3);
+    const off = xs.some(x => Math.abs(x) > R);
+    $("#rB").textContent = `${aB === 4 ? "F(x) = 2x²" : "F(x) = 4x²"}, α = ${f3(alB, 3)}: each step multiplies x by 1 − ${aB}α = ${f3(fac, 3)}. x₁ = ${f3(xs[1], 4)}, x₂ = ${f3(xs[2], 4)}. Verdict: ${verdict(fac)}.${off ? " (Some steps are off the plot.)" : ""}`;
+    $("#cB").setAttribute("aria-label", `Parabola ${aB === 4 ? "2x squared" : "4x squared"} with 9 gradient descent points for step size ${f3(alB, 3)}, starting at x = 1. Verdict: ${verdict(fac)}.`);
+  }
+  $$("[data-bowl]").forEach(b => b.onclick = () => { aB = +b.dataset.bowl; $$("[data-bowl]").forEach(c => c.setAttribute("aria-pressed", String(c === b))); drawB(); });
+  $$("[data-al]").forEach(b => b.onclick = () => { alB = +b.dataset.al; drawB(); });
+  alEl.addEventListener("input", () => { alB = +alEl.value / 100; drawB(); });
+  const OPTS = ["crawls in", "one step", "zigzags in", "blows up"];
+  $("#tB tbody").innerHTML = [0.1, 0.25, 0.4, 0.6].map((a, i) => `<tr><td>${a}</td><td><label class="sr-only" for="pB${i}">prediction for alpha ${a}</label><select id="pB${i}"><option value="">choose…</option>${OPTS.map(o => `<option>${o}</option>`).join("")}</select></td><td id="okB${i}"></td></tr>`).join("");
+  $("#checkB").onclick = () => [0.1, 0.25, 0.4, 0.6].forEach((a, i) => {
+    const pick = $("#pB" + i).value, truth = verdict(1 - 4 * a), cell = $("#okB" + i);
+    cell.innerHTML = !pick ? "pick one first" : pick === truth ? '<span class="good">✓ yes</span>' : '<span class="bad">✗ not quite: try it above</span>';
+  });
+
+  /* ======================= PART C ======================= */
+  const PN = GD.lineFit(GD.DATA.notes.xs, GD.DATA.notes.ys), PTS = { P: [0, 0], Q: [3.5, -0.5], R: [0, 2.5] };
+  let cur = [0, 0], path = [], chosen = false;
+  const cvC = $("#cC"), xdC = [-1, 4];
+  function drawC() {
+    const yd = equalY(cvC, xdC, 0.75);
+    const F = DP.frame(cvC, { xd: xdC, yd, xticks: niceTicks(xdC[0], xdC[1], 6), yticks: niceTicks(yd[0], yd[1], 6), xlab: "intercept c₀", ylab: "slope c₁" });
+    [0.5, 1.5, 3, 5, 8, 12, 17, 23].forEach(lev => { const [ex, ey] = GD.ellipse(PN, lev); DP.line(F, ex, ey, { col: cssVar("--s1"), w: 1.2 }); });
+    GD.star(F, 2, 1);
+    for (const [k, p] of Object.entries(PTS)) { DP.dot(F, p[0], p[1], s3(), 5); F.ctx.fillStyle = s3(); F.ctx.font = "bold 14px system-ui, sans-serif"; F.ctx.fillText(k, F.X(p[0]) + 7, F.Y(p[1]) - 7); }
+    if (path.length) { DP.line(F, path.map(p => p[0]), path.map(p => p[1]), { col: s2(), w: 2 }); path.forEach(p => DP.dot(F, p[0], p[1], s2(), 3.5)); }
+    const g = PN.grad(cur), n = Math.hypot(...g);
+    if (chosen && n > 1e-9) GD.arrow(F, cur[0], cur[1], cur[0] - 0.7 * g[0] / n, cur[1] - 0.7 * g[1] / n, s2());
+    if (chosen) DP.dot(F, cur[0], cur[1], ink(), 5.5);
+    $("#c0in").value = +cur[0].toFixed(4); $("#c1in").value = +cur[1].toFixed(4);
+    const items = [["point (c₀, c₁)", `(${f3(cur[0], 3)}, ${f3(cur[1], 3)}): the line y = ${f3(cur[0], 3)} ${cur[1] < 0 ? "−" : "+"} ${f3(Math.abs(cur[1]), 3)}x`], ["badness", f3(PN.F(cur), 4)],
+      ["gradient (slopes in the c₀ and c₁ directions)", `(${f3(g[0], 4)}, ${f3(g[1], 4)})`], ["steepest downhill points along", `−gradient = (${f3(-g[0], 4)}, ${f3(-g[1], 4)})`]];
+    $("#kvC").innerHTML = chosen ? items.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("") : "<dt>Choose a point</dt><dd>Draw your arrows on paper first, then tap P, Q or R here to check.</dd>";
+    let rows = `<thead><tr><th scope="col">step</th><th scope="col">point</th><th scope="col">badness</th></tr></thead><tbody>`;
+    path.forEach((p, i) => rows += `<tr><td>${i}</td><td>(${f3(p[0], 4)}, ${f3(p[1], 4)})</td><td>${f3(PN.F(p), 4)}</td></tr>`);
+    $("#tC").innerHTML = '<caption class="sr-only">Gradient descent steps taken on the map</caption>' + (path.length ? rows + "</tbody>" : "");
+    cvC.setAttribute("aria-label", `Contour map of the badness: tilted ellipses around the star at (2, 1), with points P, Q and R marked. ` + (chosen ? `Current point (${f3(cur[0], 2)}, ${f3(cur[1], 2)}), badness ${f3(PN.F(cur), 3)}; an arrow shows the steepest downhill direction, perpendicular to the contour through the point.` : "No point chosen yet.") + (path.length > 1 ? ` A gradient descent path of ${path.length - 1} steps is drawn.` : ""));
+  }
+  function goto(p) { cur = p.slice(); path = []; chosen = true; $("#rC").textContent = ""; drawC(); }
+  $$("[data-pt]").forEach(b => b.onclick = () => goto(PTS[b.dataset.pt]));
+  $("#goC").onclick = () => { const a = +$("#c0in").value, b = +$("#c1in").value; if (isFinite(a) && isFinite(b)) goto([a, b]); };
+  cvC.addEventListener("pointerdown", e => { const p = pix2data(cvC, e, xdC, equalY(cvC, xdC, 0.75)); if (p) goto([Math.round(p[0] * 20) / 20, Math.round(p[1] * 20) / 20]); });
+  cvC.addEventListener("keydown", e => {
+    const d = e.shiftKey ? 0.5 : 0.1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key];
+    if (m) { goto([+(cur[0] + m[0]).toFixed(4), +(cur[1] + m[1]).toFixed(4)]); e.preventDefault(); }
+  });
+  $("#stepC").onclick = () => {
+    const al = +$("#alC").value;
+    if (!isFinite(al) || al <= 0) { $("#rC").textContent = "Type a positive step size."; return; }
+    chosen = true; if (!path.length) path = [cur.slice()];
+    const g = PN.grad(cur), nxt = [cur[0] - al * g[0], cur[1] - al * g[1]];
+    if (Math.hypot(...nxt) > 1e4) { $("#rC").textContent = "The steps are running away: this step size is too big. Clear the path and try a smaller one."; drawC(); return; }
+    $("#rC").textContent = ""; cur = nxt; path.push(cur.slice()); drawC();
+  };
+  $("#clearC").onclick = () => { path = []; $("#rC").textContent = ""; drawC(); };
+
+  /* ---- thin valley ---- */
+  const VIEWS = { notes: { xd: [-1, 4], ymid: 0.75 }, shift: { xd: [-9.5, 1.5], ymid: 0.6, free: [-0.2, 1.4] }, cen: { xd: [-0.5, 4.5], ymid: 0.9 } };
+  let ds = "notes", PV, pathV;
+  const cvV = $("#cV");
+  function resetV() { const d = GD.DATA[ds]; PV = GD.lineFit(d.xs, d.ys); pathV = [[0, 0]]; $("#rV").textContent = ""; drawV(); }
+  function drawV() {
+    const v = VIEWS[ds], yd = v.free || equalY(cvV, v.xd, v.ymid);
+    const F = DP.frame(cvV, { xd: v.xd, yd, xticks: niceTicks(v.xd[0], v.xd[1], 6), yticks: niceTicks(yd[0], yd[1], 6), xlab: "intercept", ylab: "slope" });
+    (ds === "shift" ? [0.05, 0.3, 1, 3, 8, 20, 50] : [0.3, 1, 2.5, 5, 9, 15, 23]).forEach(lev => { const [ex, ey] = GD.ellipse(PV, lev, 600); DP.line(F, ex, ey, { col: cssVar("--s1"), w: 1.2 }); });
+    GD.star(F, PV.cs[0], PV.cs[1]);
+    DP.line(F, pathV.map(p => p[0]), pathV.map(p => p[1]), { col: s2(), w: 1.8 });
+    pathV.forEach((p, i) => DP.dot(F, p[0], p[1], s2(), i === pathV.length - 1 ? 6 : 3));
+    const n = pathV.length - 1, d = GD.dist(PV, pathV[n]);
+    if (!$("#rV").dataset.keep) $("#rV").textContent = `After ${n} steps the distance to the best line is ${f3(d, 4)}.`;
+    cvV.setAttribute("aria-label", (ds === "shift" ? "An extremely long, thin valley for the times 9 to 12" : ds === "cen" ? "Nearly round contours for the centered times" : "The contour map for times -1 to 2") + `, with ${n} gradient descent steps from (0, 0); distance to the best line ${f3(d, 3)}.`);
+  }
+  $$("[data-ds]").forEach(b => b.onclick = () => { ds = b.dataset.ds; $$("[data-ds]").forEach(c => c.setAttribute("aria-pressed", String(c === b))); delete $("#rV").dataset.keep; resetV(); });
+  $("#runV").onclick = () => { delete $("#rV").dataset.keep; for (let i = 0; i < 10; i++) { const c = pathV[pathV.length - 1], g = PV.grad(c); pathV.push([c[0] - g[0] / PV.L, c[1] - g[1] / PV.L]); } drawV(); };
+  $("#resetV").onclick = () => { delete $("#rV").dataset.keep; resetV(); };
+  $("#countV").onclick = () => {
+    let c = [0, 0], k = 0; const t = 1e-6 * Math.hypot(...PV.cs);
+    while (GD.dist(PV, c) > t && k < 1e7) { const g = PV.grad(c); c = [c[0] - g[0] / PV.L, c[1] - g[1] / PV.L]; k++; }
+    $("#rV").dataset.keep = "1"; $("#rV").textContent = `Steps needed to find the best line to 6 digits: ${k.toLocaleString("en-US")}.`;
+  };
+
+  /* ======================= PART D ======================= */
+  const FNS = {
+    sq: { f: x => x * x - 2, d: x => 2 * x, root: Math.SQRT2, a: 1, b: 2, x0: 1, name: "x² − 2" },
+    at: { f: Math.atan, d: x => 1 / (1 + x * x), root: 0, a: -1, b: 2, x0: 1.5, name: "arctan x" },
+  };
+  let fn = "sq", bis, nw, newtonFlat = false;
+  function digits(x, r) { // leading digits of x that agree with r (for the √2 example)
+    if (!isFinite(x)) return 0;
+    const a = x.toPrecision(16).replace(/[^0-9]/g, ""), b = r.toPrecision(16).replace(/[^0-9]/g, "");
+    if (Math.floor(Math.log10(Math.abs(x))) !== Math.floor(Math.log10(Math.abs(r)))) return 0;
+    let k = 0; while (k < 15 && a[k] === b[k]) k++; return k;
+  }
+  const acc2 = (x) => { if (fn !== "sq") return `|x| = ${DP.fe(Math.abs(x), 2)}`; const d = digits(x, Math.SQRT2); return d === 1 ? "1 digit" : `${d} digits`; };
+  const nwFmt = x => !isFinite(x) ? "—" : Math.abs(x) >= 1e5 ? DP.fe(x, 3) : String(Number(x.toPrecision(12))).replace("-", "−");
+  function resetD() {
+    const F = FNS[fn], a = +$("#bA").value, b = +$("#bB").value, x0 = +$("#nx0").value;
+    bis = [{ a, b, m: (a + b) / 2 }]; nw = [x0]; newtonFlat = false;
+    $("#rD").textContent = F.f(a) * F.f(b) > 0 ? "f has the same sign at both ends of the interval, so bisection cannot start. Choose another interval." : "";
+    drawD();
+  }
+  function stepD() {
+    const F = FNS[fn], last = bis[bis.length - 1];
+    if (F.f(last.a) * F.f(last.b) <= 0) { const m = last.m; const [a, b] = F.f(last.a) * F.f(m) <= 0 ? [last.a, m] : [m, last.b]; bis.push({ a, b, m: (a + b) / 2 }); }
+    const x = nw[nw.length - 1];
+    if (isFinite(x) && Math.abs(x) < 1e8) { if (F.d(x) === 0) newtonFlat = true; else nw.push(x - F.f(x) / F.d(x)); }
+    drawD();
+  }
+  function plotF(cv, xd) {
+    const F = FNS[fn], g = Array.from({ length: 401 }, (_, i) => xd[0] + (xd[1] - xd[0]) * i / 400), ys = g.map(F.f);
+    let lo = Math.min(...ys), hi = Math.max(...ys); const pad = 0.08 * (hi - lo); const yd = [lo - pad, hi + pad];
+    const P = DP.frame(cv, { xd, yd, xticks: niceTicks(xd[0], xd[1], 6), yticks: niceTicks(yd[0], yd[1], 5), xlab: "x", ylab: "f(x)" });
+    DP.line(P, [xd[0], xd[1]], [0, 0], { col: rule(), w: 1 });
+    DP.line(P, g, ys, { col: acc(), w: 2.4 });
+    return P;
+  }
+  function drawD() {
+    const F = FNS[fn];
+    /* bisection */
+    const b0 = bis[0], last = bis[bis.length - 1], wB = b0.b - b0.a;
+    const Pb = plotF($("#cDb"), [b0.a - 0.15 * wB, b0.b + 0.15 * wB]);
+    const { ctx, X, box } = Pb; ctx.save(); ctx.fillStyle = s3(); ctx.globalAlpha = 0.18; ctx.fillRect(X(last.a), box.y1, X(last.b) - X(last.a), box.y0 - box.y1); ctx.restore();
+    DP.vline(Pb, last.m, s2());
+    /* newton */
+    const fin = nw.filter(x => isFinite(x) && Math.abs(x) < 1e8), lo = Math.min(F.root, ...fin), hi = Math.max(F.root, ...fin), w = Math.max(hi - lo, 0.5);
+    const xd = fn === "sq" ? [Math.min(0.8, lo - 0.1 * w), Math.max(2.2, hi + 0.1 * w)] : [Math.max(-40, lo - 0.15 * w), Math.min(40, hi + 0.15 * w)];
+    const Pn = plotF($("#cDn"), xd);
+    for (let k = 0; k + 1 < nw.length; k++) { const x = nw[k], y = F.f(x), x1 = nw[k + 1];
+      DP.line(Pn, [x, x1], [y, 0], { col: s2(), w: k === nw.length - 2 ? 2 : 1.2, dash: [5, 4] }); DP.dot(Pn, x, y, s2(), 4); }
+    DP.dot(Pn, nw[nw.length - 1], 0, ink(), 5.5);
+    /* table */
+    const n = Math.max(bis.length, nw.length);
+    let rows = `<thead><tr><th scope="col">step</th><th scope="col">bisection interval</th><th scope="col">midpoint</th><th scope="col">${fn === "sq" ? "correct digits" : "distance to root"}</th><th scope="col">Newton x<sub>k</sub></th><th scope="col">${fn === "sq" ? "correct digits" : "distance to root"}</th></tr></thead><tbody>`;
+    for (let k = 0; k < n; k++) {
+      const b = bis[k], x = nw[k];
+      rows += `<tr><td>${k}</td><td>${b ? `[${f3(b.a, 10)}, ${f3(b.b, 10)}]` : ""}</td><td>${b ? f3(b.m, 10) : ""}</td><td>${b ? acc2(b.m) : ""}</td><td>${x !== undefined ? nwFmt(x) : ""}</td><td>${x !== undefined ? acc2(x) : ""}</td></tr>`;
+    }
+    $("#tD").innerHTML = '<caption class="sr-only">Bisection and Newton iterates side by side</caption>' + rows + "</tbody>";
+    const xn = nw[nw.length - 1];
+    if (!$("#rD").textContent.startsWith("f has")) $("#rD").textContent = `After ${n - 1} steps: bisection midpoint ${f3(last.m, 10)}; Newton ${nwFmt(xn)}.` + (fn === "at" && Math.abs(xn) > 3 ? " Newton is running away: far from 0 the curve is nearly flat, so the tangent line crosses zero far away." : "") + (newtonFlat ? ` Newton cannot continue: the tangent line at x = ${f3(xn, 4)} is flat (f′ = 0), so it never crosses zero.` : "");
+    $("#cDb").setAttribute("aria-label", `Graph of f(x) = ${F.name}. The shaded interval [${f3(last.a, 6)}, ${f3(last.b, 6)}] still contains the root; the dashed line is its midpoint.`);
+    $("#cDn").setAttribute("aria-label", `Graph of f(x) = ${F.name} with ${nw.length - 1} Newton steps drawn as tangent lines from the curve down to zero. Current x = ${Math.abs(xn) < 1e5 ? xn.toPrecision(6) : DP.fe(xn, 2)}.`);
+  }
+  $$("[data-fn]").forEach(b => b.onclick = () => { fn = b.dataset.fn; $$("[data-fn]").forEach(c => c.setAttribute("aria-pressed", String(c === b))); const F = FNS[fn]; $("#bA").value = F.a; $("#bB").value = F.b; $("#nx0").value = F.x0; $("#rD").textContent = ""; resetD(); });
+  $("#stepD").onclick = stepD; $("#resetD").onclick = () => { $("#rD").textContent = ""; resetD(); };
+  ["#bA", "#bB", "#nx0"].forEach(s => $(s).addEventListener("change", () => { $("#rD").textContent = ""; resetD(); }));
+
+  /* ======================= start ======================= */
+  newLand(1); resetV(); resetD();
+  function all() { drawA(); drawB(); drawC(); drawV(); drawD(); }
+  DP.onChange(all); drawB(); drawC();
+})();
+</script>
+
+</main>
+<footer class="site">Companion to the <em>Find the Bottom</em> worksheet. Everything is computed live in your browser; nothing is stored or sent anywhere.</footer>
+</div>
+</body>
+</html>
